@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스톡 밸리 (Stock Valley) — 나스닥 100 협동 투자 마을</title>
+  <link rel="stylesheet" href="css/game.css" />
+</head>
+<body>
+  <div id="app" class="game-shell">
+    <!-- Top HUD -->
+    <header id="hud" class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-pill hud-date">
+          <span class="hud-label">📅 거래일</span>
+          <strong id="hud-date">2026-01-05 (월)</strong>
+          <small id="hud-day">Day 1 / 234</small>
+        </div>
+        <div class="hud-pill hud-clock">
+          <span class="hud-label">🕒 시간</span>
+          <strong id="hud-time">06:00</strong>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">💵 현금</span>
+          <strong id="hud-cash">$1,000.00</strong>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">🌾 총 자산 (전일 종가)</span>
+          <strong id="hud-equity">$1,000.00</strong>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">📈 수익률 vs QQQ</span>
+          <strong id="hud-return">0.00% / QQQ 0.00%</strong>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">💖 마을 협동</span>
+          <strong id="hud-coop">0 ♥</strong>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-portfolio" class="wood-btn" type="button" title="포트폴리오 (Tab / P)">🎒 가방</button>
+        <button id="btn-terminal" class="wood-btn" type="button" title="거래소 열기">🏛️ 거래소</button>
+        <button id="btn-quests" class="wood-btn" type="button" title="마을 게시판">📋 퀘스트</button>
+        <button id="btn-studio" class="wood-btn" type="button" title="픽셀 화실 차트">🎨 화실</button>
+        <button id="btn-sleep" class="wood-btn wood-btn-accent" type="button" title="오늘 마감하고 잠자기">🛏️ 바로 잠자기</button>
+      </div>
+    </header>
+
+    <!-- Canvas Viewport -->
+    <main class="canvas-stage">
+      <canvas id="game-canvas"></canvas>
+      <div id="interact-hint" class="interact-hint" hidden>
+        <span id="interact-hint-text">[E] 대화하기</span>
+      </div>
+      <div class="controls-badge">
+        이동: WASD / 방향키 · 상호작용: E / Space · 가방: Tab / P · 닫기: Esc
+      </div>
+    </main>
+
+    <!-- Bottom NPC Dialog Box -->
+    <section id="dialog-box" class="dialog-box wood-panel" hidden role="dialog" aria-label="주민 대화">
+      <div class="dialog-portrait-wrap">
+        <canvas id="dialog-portrait" width="80" height="80"></canvas>
+      </div>
+      <div class="dialog-content">
+        <div class="dialog-header">
+          <strong id="dialog-name">부엉이 박사</strong>
+          <span id="dialog-tier" class="tier-badge">Pro (pro)</span>
+          <span id="dialog-hearts" class="hearts-display">♥♥♥♡♡</span>
+        </div>
+        <div id="dialog-lines" class="dialog-lines"></div>
+        <div class="dialog-actions">
+          <button id="btn-accept-advice" class="wood-btn wood-btn-mint" type="button" hidden>✅ 제안 실행</button>
+          <button id="btn-watchlist" class="wood-btn wood-btn-sky" type="button" hidden>⭐ 관심종목 보기</button>
+          <button id="btn-close-dialog" class="wood-btn" type="button">닫기 [Esc]</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Disclaimer -->
+    <footer class="hud-footer">
+      <span><strong>Stock Valley (스톡 밸리)</strong> · 실제 과거 데이터 기반 시뮬레이션 (2026-01-01 ~ 2026-12-08) · 투자 권유 아님 · 현재 시점 나스닥 100 구성종목 기준(생존편향 유의)</span>
+    </footer>
+  </div>
+
+  <!-- Start / Title Screen Overlay -->
+  <div id="start-overlay" class="modal-backdrop">
+    <div class="wood-panel modal-card start-card">
+      <div class="start-banner">
+        <span class="start-badge">🌾 STARDEW × NASDAQ-100 × ANTIGRAVITY</span>
+        <h1>스톡 밸리 (Stock Valley)</h1>
+        <p class="start-sub">동물 모델 에이전트 주민들과 함께 2026년 실제 나스닥 100 시장을 하루씩 탐험하세요!</p>
+      </div>
+      <div class="tutorial-grid">
+        <div class="tutorial-item">
+          <strong>1. 아침 회의 &amp; 조언</strong>
+          <p>6마리 동물 주민(Pro 부엉이, Flash 여우, Lite 햄스터, Risk 곰돌, Browser 펭귄, Pixel 냥이)에게 말을 걸어 오늘의 전략을 들으세요.</p>
+        </div>
+        <div class="tutorial-item">
+          <strong>2. 낮 거래 &amp; 농장</strong>
+          <p>거래소에서 $1,000로 소수점 단위(예: $12.34) 매수/매도를 할 수 있습니다. 보유 종목은 집 앞 밭에서 작물로 자랍니다!</p>
+        </div>
+        <div class="tutorial-item">
+          <strong>3. 잠자기 &amp; 아침 신문</strong>
+          <p>집 문 앞에서 잠자기를 누르면 다음 날 아침 종가로 정산됩니다. 주민의 제안을 실행해 수익이 나면 호감도(♥)가 올라가요.</p>
+        </div>
+      </div>
+      <p class="start-disclaimer">※ 실제 과거 데이터 기반 시뮬레이션 · 투자 권유 아님 · 현재 기준 나스닥 100 구성종목 사용(생존편향 존재) · 체결가 = 전일 종가</p>
+      <div class="start-buttons">
+        <button id="btn-continue-game" class="wood-btn wood-btn-mint" type="button" hidden>📂 이어하기</button>
+        <button id="btn-new-game" class="wood-btn wood-btn-accent" type="button">🌱 새 게임 시작 ($1,000)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trading Terminal Modal -->
+  <div id="terminal-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2>🏛️ 나스닥 100 거래소</h2>
+          <small id="terminal-price-note">체결가 = 전일 종가 기준 · 소수점 매매 가능 (최소 $1)</small>
+        </div>
+        <button class="wood-btn modal-close-btn" data-close="terminal-modal" type="button">✕</button>
+      </div>
+
+      <div class="terminal-grid">
+        <div class="terminal-list-pane">
+          <div class="terminal-filters">
+            <input id="term-search" type="search" placeholder="티커 또는 기업명 검색 (예: NVDA, Apple)" />
+            <div id="term-sector-chips" class="sector-chips"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="term-table">
+              <thead>
+                <tr>
+                  <th data-sort="t">티커</th>
+                  <th data-sort="sector">섹터</th>
+                  <th data-sort="price">전일종가</th>
+                  <th data-sort="r1">1D</th>
+                  <th data-sort="r5">5D</th>
+                  <th data-sort="r20">20D</th>
+                </tr>
+              </thead>
+              <tbody id="term-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="terminal-order-pane">
+          <div id="term-selected-info" class="order-box">
+            <h3 id="ord-ticker-title">종목을 선택하세요</h3>
+            <p id="ord-ticker-sub" class="muted"></p>
+            <canvas id="term-sparkline" width="320" height="90"></canvas>
+            <div id="ord-position-info" class="pos-strip">보유: 없음</div>
+
+            <div class="order-tabs">
+              <button id="ord-side-buy" class="wood-btn wood-btn-mint active" type="button">매수 (Buy)</button>
+              <button id="ord-side-sell" class="wood-btn wood-btn-rose" type="button">매도 (Sell)</button>
+            </div>
+
+            <div class="unit-toggle">
+              <label><input type="radio" name="ord-unit" value="dollars" checked /> 달러 ($)</label>
+              <label><input type="radio" name="ord-unit" value="shares" /> 주식 수 (주)</label>
+            </div>
+
+            <div class="order-input-row">
+              <input id="ord-amount" type="number" min="0" step="0.01" placeholder="금액 ($)" />
+              <div class="pct-btns">
+                <button type="button" class="pct-btn" data-pct="0.25">25%</button>
+                <button type="button" class="pct-btn" data-pct="0.5">50%</button>
+                <button type="button" class="pct-btn" data-pct="1">100%</button>
+              </div>
+            </div>
+
+            <div id="ord-preview" class="order-preview">예상 체결 내역이 표시됩니다.</div>
+            <div id="ord-feedback" class="order-feedback" hidden></div>
+            <button id="btn-submit-order" class="wood-btn wood-btn-accent btn-full" type="button">주문 확정</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Portfolio / Bag Modal -->
+  <div id="portfolio-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card modal-wide">
+      <div class="modal-head">
+        <h2>🎒 총책임자 가방 (포트폴리오)</h2>
+        <button class="wood-btn modal-close-btn" data-close="portfolio-modal" type="button">✕</button>
+      </div>
+      <div id="port-summary" class="summary-strip"></div>
+      <h3>보유 종목</h3>
+      <div class="table-wrap short-table">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>티커</th>
+              <th>수량 (주)</th>
+              <th>평균 매수가</th>
+              <th>현재가 (전일종가)</th>
+              <th>평가금액</th>
+              <th>평가손익</th>
+            </tr>
+          </thead>
+          <tbody id="port-holdings-tbody"></tbody>
+        </table>
+      </div>
+      <h3>최근 거래 내역</h3>
+      <div class="table-wrap short-table">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>일자</th>
+              <th>구분</th>
+              <th>종목</th>
+              <th>수량</th>
+              <th>단가</th>
+              <th>금액</th>
+              <th>조언자</th>
+            </tr>
+          </thead>
+          <tbody id="port-trades-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Morning Newspaper Modal -->
+  <div id="newspaper-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card newspaper-card">
+      <div class="modal-head">
+        <div>
+          <span class="paper-edition">🐱 픽셀 냥이의 모닝 스톡 일보</span>
+          <h2 id="news-title">아침 정산 리포트</h2>
+        </div>
+        <button class="wood-btn modal-close-btn" data-close="newspaper-modal" type="button">확인</button>
+      </div>
+      <div id="news-body" class="newspaper-body"></div>
+    </div>
+  </div>
+
+  <!-- Quest Board Modal -->
+  <div id="quest-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>📋 마을 게시판 · 업적 &amp; 장식 해금</h2>
+          <small>목표를 달성하면 마을 광장과 농장에 귀여운 장식이 추가됩니다!</small>
+        </div>
+        <button class="wood-btn modal-close-btn" data-close="quest-modal" type="button">✕</button>
+      </div>
+      <div id="quest-list" class="quest-list"></div>
+    </div>
+  </div>
+
+  <!-- Pixel Studio Charts Modal -->
+  <div id="studio-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2>🎨 픽셀 냥이의 차트 화실</h2>
+          <small>내 포트폴리오 누적 수익 곡선 vs QQQ 벤치마크 &amp; 섹터 비중</small>
+        </div>
+        <button class="wood-btn modal-close-btn" data-close="studio-modal" type="button">✕</button>
+      </div>
+      <div class="studio-grid">
+        <div class="studio-box">
+          <h3>📈 자산 성장 곡선 (시작 $1,000)</h3>
+          <canvas id="studio-equity-canvas" width="480" height="220"></canvas>
+        </div>
+        <div class="studio-box">
+          <h3>🥧 섹터별 투자 비중</h3>
+          <canvas id="studio-sector-canvas" width="320" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Watchlist Modal (Hamster Lite) -->
+  <div id="watchlist-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>🐹 콩이 햄스터의 50일선 돌파 관심종목</h2>
+          <small id="watchlist-sub"></small>
+        </div>
+        <button class="wood-btn modal-close-btn" data-close="watchlist-modal" type="button">✕</button>
+      </div>
+      <div id="watchlist-items" class="watchlist-items"></div>
+    </div>
+  </div>
+
+  <!-- Sleep Confirm Modal -->
+  <div id="sleep-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card sleep-card">
+      <h2>🛏️ 오늘 하루를 마치고 잠잘까요?</h2>
+      <p id="sleep-desc">잠을 자면 다음 거래일 아침 종가로 포트폴리오가 정산되고, 주민들의 조언 성과가 평가됩니다.</p>
+      <div class="start-buttons">
+        <button id="btn-confirm-sleep" class="wood-btn wood-btn-accent" type="button">네, 잠자기 🌙</button>
+        <button class="wood-btn" data-close="sleep-modal" type="button">더 둘러보기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Season Ending Ceremony Modal -->
+  <div id="ending-modal" class="modal-backdrop" hidden>
+    <div class="wood-panel modal-card ending-card">
+      <div class="ending-header">
+        <span class="start-badge">🏆 2026 시즌 결산 세리머니</span>
+        <h2 id="ending-rank-title">S 랭크 · 전설의 총책임자!</h2>
+      </div>
+      <div id="ending-stats" class="ending-stats"></div>
+      <div class="start-buttons">
+        <button id="btn-ending-newgame" class="wood-btn wood-btn-accent" type="button">🌱 새 시즌 시작하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/market-data.js"></script>
+  <script src="js/market.js"></script>
+  <script src="js/portfolio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
