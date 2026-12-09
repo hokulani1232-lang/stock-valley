@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>Stock Valley · Self-Test</title>
+  <style>
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      max-width: 860px;
+      margin: 28px auto;
+      padding: 0 18px;
+      background: #fff9ee;
+      color: #2f2419;
+    }
+    #summary {
+      font-size: 1.5rem;
+      font-weight: 800;
+      padding: 14px 18px;
+      border-radius: 12px;
+      margin: 14px 0;
+    }
+    .pass-bg { background: #d9f5e4; color: #166534; }
+    .fail-bg { background: #ffe0e5; color: #9f1239; }
+    ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+    li {
+      background: #fff;
+      border: 1px solid #e6d5b8;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+    }
+    li.pass { border-left: 5px solid #2f9e66; }
+    li.fail { border-left: 5px solid #d9485f; background: #fff1f2; }
+  </style>
+</head>
+<body>
+  <h1>Stock Valley · In-Browser Self-Test</h1>
+  <div id="summary">RUNNING...</div>
+  <ul id="results"></ul>
+
+  <script src="../data/market-data.js"></script>
+  <script src="../js/market.js"></script>
+  <script src="../js/portfolio.js"></script>
+  <script src="../js/agents.js"></script>
+  <script>
+    (function () {
+      var listEl = document.getElementById("results");
+      var summaryEl = document.getElementById("summary");
+      var failed = 0;
+
+      function record(ok, label, detail) {
+        if (!ok) failed++;
+        var li = document.createElement("li");
+        li.className = ok ? "pass" : "fail";
+        li.textContent = (ok ? "PASS" : "FAIL") + " — " + label + (detail ? " (" + detail + ")" : "");
+        listEl.appendChild(li);
+      }
+
+      try {
+        var md = window.MARKET_DATA;
+        var M = window.Market;
+        var P = window.Portfolio;
+        var V = window.Villagers;
+
+        record(md && md.tickers.length >= 100, "티커 수 >= 100", "count=" + md.tickers.length);
+        record(md && md.dates.length >= 200, "거래일 수 >= 200", "count=" + md.dates.length);
+        record(md.dates[0] >= "2026-01-02", "시작일 >= 2026-01-02", md.dates[0]);
+        record(md.dates[md.dates.length - 1] <= "2026-12-08", "종료일 <= 2026-12-08", md.dates[md.dates.length - 1]);
+
+        var hasNaN = false;
+        md.tickers.forEach(function (tk) {
+          tk.c.forEach(function (v) {
+            if (v !== null && (typeof v !== "number" || !isFinite(v))) hasNaN = true;
+          });
+        });
+        record(!hasNaN, "NaN 가격 없음");
+
+        // Lookahead check
+        M.setCursor(5);
+        var threwLookahead = false;
+        try {
+          M.price("AAPL", 5);
+        } catch (e) {
+          threwLookahead = true;
+        }
+        record(threwLookahead, "Lookahead 금지 검증 (cursor=5에서 price(AAPL, 5) 예외 발생)");
+
+        // Advisors run cleanly at cursors 1, 2, 30, and last index
+        var lastCursor = M.dateCount() - 1;
+        var testCursors = [1, 2, 30, lastCursor];
+        testCursors.forEach(function (cur) {
+          M.setCursor(cur);
+          var simPort = P.create(1000);
+          var adviceMap = V.computeDailyAdvice({
+            Market: M,
+            portfolio: simPort,
+            day: cur,
+            hearts: { owl: 3, fox: 3, hamster: 3, bear: 3, penguin: 3, cat: 3 }
+          });
+          var allValid = true;
+          var badMsgs = [];
+          V.DEFS.forEach(function (def) {
+            var adv = adviceMap[def.id];
+            if (!adv || !Array.isArray(adv.lines) || adv.lines.length === 0) {
+              allValid = false;
+              badMsgs.push(def.id + " empty");
+            }
+            if (adv && Array.isArray(adv.orders)) {
+              adv.orders.forEach(function (o) {
+                if (o.side === "BUY" && !M.isTradeable(o.t)) {
+                  allValid = false;
+                  badMsgs.push(def.id + " untradeable " + o.t);
+                }
+              });
+            }
+          });
+          record(allValid, "전체 NPC 조언 실행 및 거래가능 종목 검증 (cursor=" + cur + ")", badMsgs.join(", ") || "6/6 NPC OK");
+        });
+
+        // Portfolio fractional trading assertions
+        var port = P.create(1000);
+        var px = 250.0;
+        var b1 = P.buy(port, "NVDA", { dollars: 123.45 }, px, { day: 1, date: "2026-01-05" });
+        record(b1.ok && Math.abs(b1.shares - (123.45 / px)) < 1e-9, "소수점 매수 $123.45 수량 정확성", "shares=" + b1.shares.toFixed(6));
+        record(Math.abs(port.cash - (1000 - 123.45)) < 1e-9, "매수 후 현금 정확히 차감", "cash=" + port.cash.toFixed(2));
+
+        var s1 = P.sell(port, "NVDA", { all: true }, px, { day: 1, date: "2026-01-05" });
+        record(s1.ok && Math.abs(port.cash - 1000) < 1e-9 && !port.positions["NVDA"], "전량 매도 후 초기 현금 복원 및 포지션 정리", "cash=" + port.cash.toFixed(2));
+
+        var overBuy = P.buy(port, "NVDA", { dollars: 1500 }, px, { day: 1, date: "2026-01-05" });
+        record(!overBuy.ok, "보유 현금 초과 매수 거부");
+
+        P.buy(port, "AAPL", { dollars: 200 }, 200, { day: 1, date: "2026-01-05" }); // 1.0 share
+        var fracSell = P.sell(port, "AAPL", { shares: 0.1234 }, 200, { day: 1, date: "2026-01-05" });
+        record(fracSell.ok && Math.abs(port.positions["AAPL"].shares - (1 - 0.1234)) < 1e-9, "소수점 매도 (0.1234주) 동작", "rem=" + port.positions["AAPL"].shares.toFixed(4));
+
+        // Owl rebalance 20% cap check
+        M.setCursor(30);
+        var owlPort = P.create(1000);
+        var owlDef = V.getById("owl");
+        var owlAdv = owlDef.advise({ Market: M, portfolio: owlPort, day: 30, hearts: { owl: 3 } });
+        owlAdv.orders.forEach(function (ord) {
+          var op = M.price(ord.t);
+          if (ord.side === "BUY") P.buy(owlPort, ord.t, { dollars: ord.dollars }, op, { day: 30, date: "2026-02-18" });
+        });
+        var owlTotal = P.totalValue(owlPort, function (t) { return M.price(t); });
+        var capOk = Object.keys(owlPort.positions).every(function (t) {
+          var w = (owlPort.positions[t].shares * M.price(t)) / owlTotal;
+          return w <= 0.20 + 1e-6;
+        });
+        record(capOk, "부엉이 박사 리밸런싱 종목당 20% 상한 준수", "holdings=" + Object.keys(owlPort.positions).length);
+      } catch (err) {
+        failed++;
+        record(false, "예외 발생", err && err.stack ? err.stack : String(err));
+      }
+
+      if (failed === 0) {
+        summaryEl.textContent = "ALL PASS";
+        summaryEl.className = "pass-bg";
+      } else {
+        summaryEl.textContent = failed + " FAILED";
+        summaryEl.className = "fail-bg";
+      }
+    })();
+  </script>
+</body>
+</html>
